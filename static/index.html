@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trace Tutor</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6fb;--ink:#14213d;--mark:#2457d6;--hot:#ffc43d}
+@media(prefers-color-scheme:dark){:root{--bg:#14213d;--ink:#e8eefc;--mark:#8fb0ff}}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui;max-width:720px;margin:auto;padding:16px}
+textarea,input,select,button{font:inherit;padding:8px;margin:4px 0}
+textarea{width:100%;box-sizing:border-box;font-family:monospace}
+pre{white-space:pre-wrap}.cell{display:inline-block;width:42px;padding:8px 0;text-align:center;border:1px solid var(--mark)}
+.out{opacity:.25}.mid{background:var(--hot);color:#14213d}
+</style>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+const h=React.createElement,{useState}=React;
+async function api(path,body){
+  const r=await fetch('/api/'+path,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)throw Error('Request failed ('+r.status+'). Check the API logs.');return r.json();
+}
+function Trace(){
+  const a=[2,5,8,12,16,23,38,56,72],t=23,[step,setStep]=useState(0);
+  const steps=[];let l=0,r=a.length-1;
+  while(l<=r){const m=(l+r)>>1;steps.push([l,r,m]);if(a[m]===t)break;a[m]<t?l=m+1:r=m-1}
+  const [lo,hi,mid]=steps[step];
+  return h('section',null,h('h2',null,'Watch it find '+t),
+    a.map((v,i)=>h('span',{key:i,className:'cell'+(i===mid?' mid':i<lo||i>hi?' out':'')},v)),
+    h('p',null,`low=${lo}, high=${hi}, middle=${mid} (value ${a[mid]})`),
+    h('button',{onClick:()=>setStep((step+1)%steps.length)},step===steps.length-1?'Restart':'Next step'));
+}
+function App(){
+  const [student,setStudent]=useState('asha'),[concept,setConcept]=useState('binary_search'),
+   [question,setQ]=useState("I don't understand binary search."),[answer,setA]=useState(''),
+   [ex,setEx]=useState(null),[code,setCode]=useState(''),[msg,setMsg]=useState(''),
+   [dash,setDash]=useState(null),[busy,setBusy]=useState(false);
+  const run=f=>async()=>{setBusy(true);try{await f()}catch(e){setMsg(e.message)}setBusy(false)};
+  const btn=(label,f)=>h('button',{disabled:busy,onClick:run(f)},label);
+  const payload=()=>({student,exercise:ex.id,code});
+  return h('main',null,h('h1',null,'Trace Tutor'),
+    h('input',{'aria-label':'Your name',value:student,onChange:e=>{setStudent(e.target.value);setEx(null);setDash(null)}}),' ',
+    h('select',{'aria-label':'Concept',value:concept,onChange:e=>{setConcept(e.target.value);setEx(null)}},
+      h('option',{value:'binary_search'},'Binary search'),h('option',{value:'recursion'},'Recursion')),
+    h('textarea',{rows:2,value:question,onChange:e=>setQ(e.target.value)}),
+    btn('Explain',async()=>setA((await api('explain',{student,concept,question})).text)),
+    h('pre',null,answer),concept==='binary_search'&&h(Trace),
+    h('h2',null,'Practice'),
+    btn('Get exercise',async()=>{setEx(await api(`next?concept=${concept}&student=${encodeURIComponent(student)}`));setCode('');setMsg('')}),
+    ex&&h('div',null,h('p',null,`Level ${ex.level}: ${ex.prompt}`),
+      h('textarea',{rows:10,value:code,placeholder:'Python code',onChange:e=>setCode(e.target.value)}),
+      btn('Run tests',async()=>{const r=await api('submit',payload());
+        setMsg(r.passed?r.status:`Test ${r.test}: ${r.status}\n${r.output}\nMistake type: ${r.mistake}`)}),' ',
+      btn('Get hint',async()=>{const r=await api('hint',payload());setMsg(`Hint ${r.level} of 3: ${r.text}`)})),
+    h('pre',{role:'status'},busy?'Working…':msg),
+    h('h2',null,'Your progress'),
+    btn('Show progress',async()=>setDash(await api('dashboard?student='+encodeURIComponent(student)))),
+    dash&&h('div',null,dash.concepts.map(c=>h('p',{key:c.id},`${c.name}: ${Math.round(c.score*100)}% `,
+      h('progress',{value:c.score}),c.review?' Review due':c.due?' Next review '+c.due:'')),
+      h('p',null,'Frequent mistakes: '+(dash.mistakes.map(m=>`${m.mistake} (${m.n})`).join(', ')||'none yet'))));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>

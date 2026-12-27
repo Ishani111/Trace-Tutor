@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16
+    environment: {POSTGRES_PASSWORD: tutor}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 3s, retries: 20}
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      DATABASE_URL: postgresql://postgres:tutor@db/postgres
+      OLLAMA_URL: http://ollama:11434
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
+      JUDGE0_URL: ${JUDGE0_URL:-https://ce.judge0.com}
+    depends_on:
+      db: {condition: service_healthy}
+      ollama: {condition: service_started}
+  ollama:
+    image: ollama/ollama
+    volumes: [models:/root/.ollama]
+volumes: {pg: {}, models: {}}
