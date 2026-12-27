@@ -60,26 +60,3 @@ docker compose exec api python eval.py
 ## Planned
 
 RAG with pgvector, generated exercises and quizzes, login, more topics.
-
-## Add it to GitHub
-
-Install Git and create an empty repository named `trace-tutor` on GitHub. Then, in the project folder:
-
-```bash
-git init
-git add .
-git commit -m "First version of Trace Tutor"
-git branch -M main
-git remote add origin https://github.com/Ishani111/trace-tutor.git
-git push -u origin main
-```
-
-If `origin` already exists, use `git remote set-url origin <url>` instead of `git remote add`.
-
-To upload later changes:
-
-```bash
-git add .
-git commit -m "Describe your change"
-git push
-```
